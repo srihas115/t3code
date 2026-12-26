@@ -1,3 +1,4 @@
+import { dropSnapDrag, endSnapDrag, moveSnapDrag, openSplit } from "../chatSnap";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { type M, msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { useSearchQueryHistoryStore } from "../searchQueryHistoryStore";
@@ -2103,6 +2104,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     dragState?.activeSection === "working";
   const dragTargetSection = isContextDrag ? null : (dragState?.targetSection ?? null);
   const finishThreadDrag = (started: boolean) => {
+    endSnapDrag();
     dragSensorRef.current = null;
     contextDragKeyRef.current = null;
     const scroll = dragScrollRef.current;
@@ -2206,6 +2208,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     const folderMove = contextDrag ? null : resolveFolderMove(point);
     showFolderMoveTarget(folderMove?.row ?? null);
     if (!contextDrag) {
+      endSnapDrag();
       if (scroll?.outside) {
         scroll.outside = false;
         scroll.viewport.scrollTop = scroll.top + scroll.labelHeight;
@@ -2224,6 +2227,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     const threads = contextDragThreads();
     const dragKey = contextDragKeyRef.current ?? "";
     const threadRef = parseScopedThreadKey(dragKey);
+    if (threads.length === 1 && threadRef) moveSnapDrag(point, threadRef);
+    else endSnapDrag();
     const title =
       groupDragThreads(dragKey)[0]?.group?.name ||
       (threadRef && readThreadShell(threadRef)?.title.trim()) ||
@@ -2244,7 +2249,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     }
     if (!pointerOutsideThreadList(point)) return false;
     restoreDragScroll();
-    dropThreadContext(point, contextDragThreads());
+    const refs = contextDragThreads();
+    if (!dropSnapDrag(point, refs)) dropThreadContext(point, refs);
     return true;
   };
   // useSensor memoizes options identity; fresh options rebuild DndContext and every sortable row.
@@ -3456,6 +3462,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   readCanMoveThreads(threadRef.environmentId),
                 canTurnIntoProject: canTurnThreadIntoProject(threadRef),
                 canRename: !fromSearch,
+                canSplit:
+                  !isMobile &&
+                  routeThreadKey !== null &&
+                  routeThreadKey !== threadKey &&
+                  !wasPoppedOut,
                 // With Labs off, an open window still offers its way back.
                 canPopout: threadPopoutsSupported && (threadPopoutWindowsEnabled || wasPoppedOut),
                 isPoppedOut: wasPoppedOut,
@@ -3504,6 +3515,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             return;
           case "ungroup":
             void setThreadGroups(ungrouped([thread]));
+            return;
+          case "split":
+            openSplit(threadRef);
             return;
           case "popout":
             if (wasPoppedOut) closeThreadPopout(threadRef);

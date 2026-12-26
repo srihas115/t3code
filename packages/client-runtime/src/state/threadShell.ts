@@ -1453,3 +1453,22 @@ export function createEnvironmentThreadShellAtoms(input: {
     sideChatsAtom: (ref: ScopedThreadRef) => sideChatsAtomFamily(threadKey(ref)),
   };
 }
+
+export const noSplitChatShellsAtom = Atom.make(EMPTY_THREAD_SHELLS);
+
+export function splitChatChoices(
+  shells: readonly EnvironmentThreadShell[],
+  environmentId: string | null,
+  threadId: string | null,
+) {
+  return shells
+    .filter((shell) => shell.environmentId !== environmentId || shell.id !== threadId)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .slice(0, 10)
+    .map((shell) => ({
+      type: "thread" as const,
+      environmentId: shell.environmentId,
+      threadId: shell.id,
+      title: shell.title,
+    }));
+}

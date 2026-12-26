@@ -1836,3 +1836,40 @@ it("opening the sidebar sheet with its shortcut closes the composer model picker
   );
   await expect.element(search).not.toBeInTheDocument();
 });
+
+it("keeps two split conversations independent", async () => {
+  await page.viewport(1440, 900);
+  const left = threadWithHistory("left-split", 1);
+  const right = threadWithHistory("right-split", 1);
+  using _environment = installFakeEnvironment([left, right], { acceptCommands: true });
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${left.id}`);
+  await expect.element(page.getByText(`Answer 0 for ${left.id}.`)).toBeVisible();
+  const { useSplitChat, openSplit } = await import("../chatSnap");
+  const rightRef = scopeThreadRef(ENVIRONMENT_ID, right.id);
+  useComposerDraftStore.getState().setPrompt(rightRef, "right pane only");
+  openSplit(rightRef);
+  await vi.waitFor(() =>
+    expect(
+      document.querySelector<HTMLIFrameElement>('iframe[title="Split view"]')?.contentDocument?.body
+        .textContent,
+    ).toContain(`Answer 0 for ${right.id}.`),
+  );
+  const frame = document.querySelector<HTMLIFrameElement>('iframe[title="Split view"]')!;
+
+  const send = await vi.waitFor(() => {
+    const button = frame.contentDocument?.querySelector<HTMLButtonElement>(
+      'button[type="submit"], button[aria-label="Send message"]',
+    );
+    expect(button?.disabled).toBe(false);
+    return button!;
+  });
+  send.click();
+  await vi.waitFor(() =>
+    expect(dispatchedCommands()).toContainEqual(
+      expect.objectContaining({ type: "message.dispatch", threadId: right.id }),
+    ),
+  );
+  await page.getByRole("button", { name: "Close split view" }).click();
+  await expect.element(page.getByText(`Answer 0 for ${left.id}.`)).toBeVisible();
+  expect(useSplitChat.getState().split).toBeNull();
+});

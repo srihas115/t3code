@@ -117,7 +117,13 @@ function startPopoutWindow(view: Window): () => void {
   };
 }
 
-function ThreadPopoutWindow({ popout }: { readonly popout: ThreadPopout }) {
+export function ThreadPopoutWindow({
+  popout,
+  onClose = closeThreadPopout,
+}: {
+  readonly popout: ThreadPopout;
+  readonly onClose?: (ref: ScopedThreadRef) => void;
+}) {
   const { threadRef, ChatView } = popout;
   const router = useRouter();
   const [popoutRouter] = useState(() => createPopoutRouter(router));
@@ -143,8 +149,8 @@ function ThreadPopoutWindow({ popout }: { readonly popout: ThreadPopout }) {
     }) === "missing";
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- closes the native window once its thread is deleted, archived or hidden by a tag filter
   useEffect(() => {
-    if (gone) closeThreadPopout(threadRef);
-  }, [gone, threadRef]);
+    if (gone) onClose(threadRef);
+  }, [gone, threadRef, onClose]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts the pop-out window's key scopes and area focus, and stops them when it closes
   useEffect(() => startPopoutWindow(popout.window), [popout.window]);
   const panelAnimations = usePanelAnimationSettings();

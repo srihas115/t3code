@@ -8,6 +8,7 @@ import type { MessageResolver } from "../i18n/messages";
 
 export type ThreadActionMenuId =
   | "find"
+  | "split"
   | "popout"
   | "new-thread-on-branch"
   | "turn-into-project"
@@ -109,6 +110,7 @@ export interface ThreadActionMenuState {
   readonly canTriage?: boolean;
   readonly canFind?: boolean;
   /** Labs pop-out windows are on, or the thread has a window to return from. */
+  readonly canSplit?: boolean;
   readonly canPopout?: boolean;
   readonly isPoppedOut?: boolean;
   /** False where no inline title editor is rendered, such as sidebar search results. */
@@ -168,6 +170,7 @@ export function threadActionRequiresOperate(action: ThreadActionMenuId): boolean
     "find",
     "organize",
     "hand-off",
+    "split",
     "popout",
     "new-thread-on-branch",
     "project-settings",
@@ -492,6 +495,9 @@ export function buildSidebarThreadMenuItems(
       ),
     ],
     [
+      ...(state.canSplit
+        ? [{ id: "split" as const, label: resolve(msg("Open in split view")) }]
+        : []),
       ...(state.canPopout
         ? [
             {

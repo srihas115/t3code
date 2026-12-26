@@ -1,3 +1,4 @@
+import { noSplitChatShellsAtom, splitChatChoices } from "@t3tools/client-runtime/state/threads";
 import * as Dialog from "../../components/ui/Dialog";
 import { projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
 import { type EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
@@ -133,7 +134,11 @@ import {
   SYNCING_SHOW_DELAY_MS,
 } from "@t3tools/client-runtime/state/shell";
 import { resolveLatestMergeBackRun } from "@t3tools/client-runtime/state/thread-workflows";
-import { threadEnvironment, unconfirmedEnvironmentAtom } from "../../state/threads";
+import {
+  environmentThreadShells,
+  threadEnvironment,
+  unconfirmedEnvironmentAtom,
+} from "../../state/threads";
 import { threadErrorText, type ThreadSyncError } from "@t3tools/client-runtime/state/threads";
 import { workspacePreparationRetryRunIds } from "@t3tools/client-runtime/state/turn-item-presentation";
 import { useProjects, useSideChats } from "../../state/entities";
@@ -1593,6 +1598,24 @@ function ThreadRouteContent(
     props.inspectorPresentation ? null : selectedThreadDetailRef,
   );
   const activityItems: AppBarMenuItem[] = [];
+  const canSplit = layout.usesSplitView && !props.inspectorPresentation;
+  const shells = useAtomValue(
+    canSplit ? environmentThreadShells.quietThreadShellsAtom : noSplitChatShellsAtom,
+  );
+  if (canSplit) {
+    const choices = splitChatChoices(shells, environmentId, threadId);
+    if (choices.length)
+      activityItems.push({
+        id: "split",
+        title: m(msg("Open in split view")),
+        icon: "rectangle.split.2x1",
+        items: choices.map((target) => ({
+          id: scopedThreadKey(target.environmentId, target.threadId),
+          title: target.title,
+          onPress: () => navigation.setParams({ inspector: target }),
+        })),
+      });
+  }
   if (hasSubagents && !props.inspectorPresentation) {
     activityItems.push({
       id: "thread-agents",

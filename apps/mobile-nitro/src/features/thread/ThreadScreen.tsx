@@ -1,3 +1,4 @@
+import { noSplitChatShellsAtom, splitChatChoices } from "@t3tools/client-runtime/state/threads";
 import { resolveThreadRequest } from "@t3tools/client-runtime/state/thread-status";
 import { cutOffRun } from "@t3tools/client-runtime/state/thread-history-merge";
 import { hasPendingMergeBack } from "@t3tools/client-runtime/state/thread-workflows";
@@ -776,6 +777,10 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
   }
   const showBackgroundWork = useCallback(() => setAccessory("background"), []);
   const hideAccessory = useCallback(() => setAccessory(null), []);
+  const shells = useAtomValue(
+    canUseInspectorColumn ? environmentThreadShells.quietThreadShellsAtom : noSplitChatShellsAtom,
+  );
+  const choices = canUseInspectorColumn ? splitChatChoices(shells, environmentId, threadId) : [];
   const activityMenuItems = [
     ...(canShowSideChats
       ? [
@@ -1388,6 +1393,22 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
             ? { menu: { title: m(msg("More actions")), items: activityMenuItems } }
             : {
                 menus: [
+                  ...(choices.length
+                    ? [
+                        {
+                          id: "split",
+                          title: m(msg("Open in split view")),
+                          icon: "rectangle.split.2x1",
+                          items: choices.map((target) => ({
+                            id: scopedThreadKey(target),
+                            title: target.title,
+                            icon: "bubble.left",
+                            onPress: () => openInspectorPreview(target),
+                          })),
+                        },
+                      ]
+                    : []),
+
                   {
                     id: "git",
                     title: gitMenu.title,

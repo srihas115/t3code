@@ -1,3 +1,4 @@
+import { useSnapDrag } from "../../chatSnap";
 import { MessagesSquareIcon } from "lucide-react";
 import { createPortal } from "react-dom";
 
@@ -7,7 +8,8 @@ import { useThreadContextDragGhost } from "./threadContextDrag";
 
 export function ThreadContextDragGhost() {
   const ghost = useThreadContextDragGhost();
-  if (ghost === null) return null;
+  const snapping = useSnapDrag((s) => s.open);
+  if (ghost === null || snapping) return null;
   return createPortal(
     <div
       aria-hidden="true"

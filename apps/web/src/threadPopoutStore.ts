@@ -289,14 +289,7 @@ export async function openThreadPopout(
     if (cancelled) return true;
     const child = window.open("about:blank", name, "popup");
     if (child === null) return false;
-    makeNodesWithThisDocument(child.document);
-    trackPenPresses(child.document);
-    const stopMirroringDocument = mirrorDocumentStyles(child.document);
-    const stopTrackingWindowButtons = trackWindowButtons(child.document, name);
-    const stopMirroringStyles = () => {
-      stopMirroringDocument();
-      stopTrackingWindowButtons();
-    };
+    const stopMirroringStyles = prepareChatDocument(child, name);
     pending = { window: child, stopMirroringStyles };
     // A window closed while it gets ready never reports its styles as loaded.
     const closed = new Promise<"closed">((resolve) => {
@@ -311,18 +304,7 @@ export async function openThreadPopout(
       closed,
     ]);
     if (ready === "closed" || cancelled || child.closed) return true;
-    // The chat's file icons point at a sprite, which they find only in their own document.
-    ready[0].ensurePierreIconSprite(child.document);
-    const popout: ThreadPopout = {
-      key,
-      name,
-      threadRef,
-      window: child,
-      chat: createPopoutContainer(child.document),
-      popups: createPopoutContainer(child.document),
-      ChatView: ready[0].ChatView,
-      stopMirroringStyles,
-    };
+    const popout = createChatWindow(child, threadRef, name, ready[0], stopMirroringStyles);
     // The user closing the window returns the thread to the main window.
     child.addEventListener("pagehide", () => closeThreadPopout(threadRef));
     watchMainWindowFocus();
@@ -363,4 +345,56 @@ export function closeThreadPopout(threadRef: ScopedThreadRef): void {
   });
   popout.stopMirroringStyles();
   popout.window.close();
+}
+
+function prepareChatDocument(child: Window, name: string) {
+  makeNodesWithThisDocument(child.document);
+  trackPenPresses(child.document);
+  const stopMirroringDocument = mirrorDocumentStyles(child.document);
+  const stopTrackingWindowButtons = name ? trackWindowButtons(child.document, name) : undefined;
+  const stopMirroringStyles = () => {
+    stopMirroringDocument();
+    stopTrackingWindowButtons?.();
+  };
+  return stopMirroringStyles;
+}
+
+function createChatWindow(
+  child: Window,
+  threadRef: ScopedThreadRef,
+  name: string,
+  chatModule: typeof import("./components/threadPopoutChat"),
+  stopMirroringStyles: () => void,
+): ThreadPopout {
+  // The chat's file icons point at a sprite, which they find only in their own document.
+  chatModule.ensurePierreIconSprite(child.document);
+  return {
+    key: scopedThreadKey(threadRef),
+    name,
+    threadRef,
+    window: child,
+    chat: createPopoutContainer(child.document),
+    popups: createPopoutContainer(child.document),
+    ChatView: chatModule.ChatView,
+    stopMirroringStyles,
+  };
+}
+
+// An empty same-origin frame gives each composer its own focus, shortcuts and viewport.
+export function mountSplitChat(
+  child: Window,
+  threadRef: ScopedThreadRef,
+  show: (pane: ThreadPopout) => void,
+) {
+  const stopMirroringStyles = prepareChatDocument(child, "");
+  let disposed = false;
+  void Promise.all([import("./components/threadPopoutChat"), stylesLoaded(child.document)]).then(
+    ([chat]) => {
+      if (!disposed) show(createChatWindow(child, threadRef, "", chat, stopMirroringStyles));
+    },
+  );
+  return () => {
+    disposed = true;
+    stopMirroringStyles();
+  };
 }
